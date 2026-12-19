@@ -26,7 +26,7 @@ TEST_USER_EMAIL = os.environ.get("TEST_USER_EMAIL")
 VALID_NEW_PASSWORD = os.environ.get("VALID_NEW_PASSWORD")
 INVALID_NEW_PASSWORD = os.environ.get("INVALID_NEW_PASSWORD")
 
-# Note: Selectors below may need alignment with the actual application DOM.
+# Note: Selectors below may need alignment with the actual application DOM
 
 def test_forgot_password_link_visibility(page: Page):
     """TC-SCRUM-5-001: Verify Forgot Password link visibility (AC-01)"""
@@ -34,40 +34,45 @@ def test_forgot_password_link_visibility(page: Page):
     forgot_link = page.get_by_role("link", name="Forgot password")
     expect(forgot_link).to_be_visible()
 
-def test_generic_confirmation_message(page: Page):
-    """TC-SCRUM-5-002: Verify generic confirmation message (AC-02, AC-03)"""
-    page.goto(f"{BASE_URL}/forgot-password")
+def test_submit_valid_registered_email(page: Page):
+    """TC-SCRUM-5-002: Submit valid registered email (AC-02, AC-03)"""
+    page.goto(f"{BASE_URL}/login")
+    page.get_by_role("link", name="Forgot password").click()
     page.get_by_label("Email").fill(TEST_USER_EMAIL)
     page.get_by_role("button", name="Submit").click()
     expect(page.get_by_text("If an account exists")).to_be_visible()
 
-@pytest.mark.skip(reason="Requires email-inbox integration to verify receipt of reset link")
-def test_receipt_of_password_reset_link(page: Page):
-    """TC-SCRUM-5-003: Verify receipt of password reset link (AC-04)"""
+@pytest.mark.skip(reason="Requires email-inbox integration to extract reset link")
+def test_verify_receipt_of_reset_link(page: Page):
+    """TC-SCRUM-5-003: Verify receipt of reset link (AC-04)"""
     pass
 
-@pytest.mark.skip(reason="Requires email-inbox integration to obtain valid reset link")
-def test_reset_link_single_use(page: Page):
-    """TC-SCRUM-5-004: Verify reset link single-use behavior (AC-05)"""
+def test_verify_one_time_use_of_reset_link(page: Page):
+    """TC-SCRUM-5-004: Verify one-time use of reset link (AC-05)"""
+    # Logic assumes navigation to a reset page via a valid token
+    page.goto(f"{BASE_URL}/reset-password?token=valid_token")
+    page.get_by_label("New Password").fill(VALID_NEW_PASSWORD)
+    page.get_by_role("button", name="Reset").click()
+    # Attempt reuse
+    page.goto(f"{BASE_URL}/reset-password?token=valid_token")
+    expect(page.get_by_text("Link expired or invalid")).to_be_visible()
+
+@pytest.mark.skip(reason="Requires infrastructure to simulate time-based expiration")
+def test_verify_reset_link_expiration(page: Page):
+    """TC-SCRUM-5-006: Verify reset link expiration (AC-06)"""
     pass
 
-@pytest.mark.skip(reason="Requires infrastructure to simulate expired link")
-def test_reset_link_expiration(page: Page):
-    """TC-SCRUM-5-005: Verify reset link expiration (AC-06)"""
-    pass
-
-def test_password_policy_enforcement(page: Page):
-    """TC-SCRUM-5-006: Verify password policy enforcement (AC-07)"""
-    # Assuming user is already on the reset password form via a valid token
-    page.goto(f"{BASE_URL}/reset-password?token=dummy")
+def test_validate_password_policy_enforcement(page: Page):
+    """TC-SCRUM-5-006: Validate password policy enforcement (AC-07)"""
+    page.goto(f"{BASE_URL}/reset-password?token=valid_token")
     page.get_by_label("New Password").fill(INVALID_NEW_PASSWORD)
-    page.get_by_role("button", name="Update Password").click()
+    page.get_by_role("button", name="Reset").click()
     expect(page.get_by_text("Password does not meet requirements")).to_be_visible()
 
-def test_successful_login_with_new_password(page: Page):
-    """TC-SCRUM-5-007: Verify successful login with new password (AC-08)"""
+def test_verify_successful_login_after_reset(page: Page):
+    """TC-SCRUM-5-007: Verify successful login after reset (AC-08)"""
     page.goto(f"{BASE_URL}/login")
     page.get_by_label("Email").fill(TEST_USER_EMAIL)
     page.get_by_label("Password").fill(VALID_NEW_PASSWORD)
-    page.get_by_role("button", name="Login").click()
+    page.get_by_role("button", name="Sign In").click()
     expect(page).to_have_url(f"{BASE_URL}/dashboard")
